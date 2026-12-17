@@ -36,14 +36,20 @@ def confusion(y, pred):
 def main():
     df = pd.read_csv("data/processed/orders_model.csv")
     X, y = model_matrix(df), df["refund_requested"]
-    X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+    # Keep the test set untouched until final evaluation. Use validation data
+    # for model selection and the business-cost decision threshold.
+    X_dev, X_te, y_dev, y_te = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y)
+    X_tr, X_val, y_tr, y_val = train_test_split(
+        X_dev, y_dev, test_size=0.2, random_state=43, stratify=y_dev)
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     out = []
     add = out.append
 
-    add("## 2. Train/test split (80/20, stratified, random_state=42)")
+    add("## 2. Train/validation/test split (64/16/20, stratified)")
     add(md_table(pd.DataFrame([[n, int((s == 0).sum()), int((s == 1).sum())] for n, s in
-                               [("train", y_tr), ("test", y_te)]], columns=["part", "no refund", "refund"])))
+                               [("train", y_tr), ("validation", y_val), ("test", y_te)]],
+                              columns=["part", "no refund", "refund"])))
 
     add("## 3. Baselines")
     acc = accuracy_score(y_te, [0] * len(y_te))
@@ -98,21 +104,35 @@ def main():
     add(f"Champion (chosen by cross-validated score, not test score): **{champ_name}**. "
         f"For reference, untuned logistic regression has CV average precision {cv_ap['logistic regression']:.4f}.")
 
-    probs = champion.predict_proba(X_te)[:, 1]
+    # Select the operating threshold on validation data only.
+    val_probs = champion.predict_proba(X_val)[:, 1]
     rows = []
-    for t in [0.2, 0.3, 0.4, 0.5]:
-        pred = (probs >= t).astype(int)
-        tn, fp, fn, tp = confusion_matrix(y_te, pred).ravel()
-        m = metrics(champion, X_te, y_te, t)
-        rows.append({"threshold": t, "TN": tn, "FP": fp, "FN": fn, "TP": tp, "precision": m["precision"],
-                     "recall": m["recall"], "F1": m["F1"], "cost INR": int(15 * fp + 120 * fn)})
+    for t in [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7]:
+        pred = (val_probs >= t).astype(int)
+        tn, fp, fn, tp = confusion_matrix(y_val, pred).ravel()
+        m = metrics(champion, X_val, y_val, t)
+        rows.append({"threshold": t, "TN": tn, "FP": fp, "FN": fn, "TP": tp,
+                     "precision": m["precision"], "recall": m["recall"], "F1": m["F1"],
+                     "cost INR": int(15 * fp + 120 * fn)})
     costs = pd.DataFrame(rows)
     best_t = float(costs.loc[costs["cost INR"].idxmin(), "threshold"])
-    add("## 6. Decision threshold (FP = INR 15, FN = INR 120)\n\n" + md_table(costs))
-    add(f"Cheapest threshold: {best_t}, recorded as RISK_THRESHOLD. Limitation: this was chosen on the test set, "
-        "so the cost shown is likely optimistic for new data.")
-    if best_t != RISK_THRESHOLD:
-        print(f"ACTION NEEDED: set RISK_THRESHOLD = {best_t} in src/predict.py and rerun")
+    add("## 6. Decision threshold selected on validation data (FP = INR 15, FN = INR 120)\n\n"
+        + md_table(costs))
+    add(f"Selected threshold: {best_t}. It minimizes the stated cost on the validation set; "
+        "the test set was not used to select it.")
+
+    # Evaluate once on the held-out test data using the validation-selected threshold.
+    probs = champion.predict_proba(X_te)[:, 1]
+    test_pred = (probs >= best_t).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_te, test_pred).ravel()
+    test_metrics = metrics(champion, X_te, y_te, best_t)
+    add("Test-set performance at the validation-selected threshold:\n\n"
+        + md_table(pd.DataFrame([{"threshold": best_t, "TN": tn, "FP": fp, "FN": fn, "TP": tp,
+                                  **test_metrics, "cost INR": int(15 * fp + 120 * fn)}])))
+    Path("models").mkdir(exist_ok=True)
+    Path("models/risk_config.json").write_text(
+        json.dumps({"v2": best_t, "threshold_selection": "validation"}),
+        encoding="utf-8")
 
     add("## 7. Regularization (liblinear solver, C=0.1 for both)")
     coefs = {}
@@ -166,6 +186,7 @@ def main():
         r = metrics(m, X_te, y_te)
         reg.append({"file": f, "training data": "data/processed/orders_model.csv", "model type": n,
                     "key hyperparameters": params, "test ROC AUC": r["ROC AUC"], "test F1 (0.5)": r["F1"],
+                    "v2 decision threshold (validation)": best_t if f == "model_v2.pkl" else "not tuned",
                     "date": date.today().isoformat()})
     Path("models/model_registry.md").write_text("# Model registry\n\n" + md_table(pd.DataFrame(reg)) + "\n", encoding="utf-8")
 
