@@ -1,0 +1,122 @@
+"""Part A: reading, auditing and cleaning orders. Run from the repo root: python -m src.data"""
+from pathlib import Path
+import pandas as pd
+
+FOUR = ["order_value_inr", "delivery_distance_km", "actual_delivery_min", "restaurant_rating"]
+
+
+def read_orders(path):
+    return pd.read_csv(path)
+
+
+def read_tickets(path):
+    return pd.read_csv(path)
+
+
+def audit_orders(df):
+    return {"shape": df.shape, "dtypes": df.dtypes.astype(str), "missing": df.isna().sum(),
+            "duplicates": int(df.duplicated().sum()), "describe": df.describe()}
+
+
+def iqr_fences(s):
+    q1, q3 = s.quantile(0.25), s.quantile(0.75)
+    return q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+
+
+def clean_orders(df):
+    out = df.drop_duplicates(keep="first").reset_index(drop=True)
+    if not pd.api.types.is_datetime64_any_dtype(out["order_date"]):
+        out["order_date"] = pd.to_datetime(out["order_date"], format="%d-%m-%Y")
+    for col in ["restaurant_rating", "customer_age"]:
+        out[col] = out[col].fillna(out[col].median())
+    low, high = iqr_fences(out["order_value_inr"])
+    out["is_high_value_order"] = (out["order_value_inr"] < low) | (out["order_value_inr"] > high)
+    return out
+
+
+def md_table(df):
+    head = "| " + " | ".join(map(str, df.columns)) + " |"
+    rule = "|" + "---|" * len(df.columns)
+    rows = ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
+    return "\n".join([head, rule, *rows])
+
+
+def write_audit(raw):
+    a = audit_orders(raw)
+    cols = pd.DataFrame({"column": raw.columns, "dtype": a["dtypes"].values, "missing": a["missing"].values})
+    desc = a["describe"].round(3).rename_axis("statistic").reset_index()
+    clean = clean_orders(raw)
+    low, high = iqr_fences(clean["order_value_inr"])
+    text = f"""# Data audit
+
+Raw shape: {a['shape'][0]} rows, {a['shape'][1]} columns. Fully duplicated rows: {a['duplicates']}.
+
+## Columns
+{md_table(cols)}
+
+## Numeric summary
+{md_table(desc)}
+
+## Cleaning choices
+- Exact duplicates are removed, keeping the first, leaving {len(clean)} rows.
+- `order_date` is parsed with the explicit format `%d-%m-%Y`.
+- `restaurant_rating` is filled with the median ({raw.drop_duplicates()['restaurant_rating'].median()}). Ratings are bounded and can be skewed, so the median is a robust typical value.
+- `customer_age` is filled with the median ({raw.drop_duplicates()['customer_age'].median()}). It is not pulled by the extremes of the age range.
+- `is_high_value_order` flags {int(clean['is_high_value_order'].sum())} orders outside [{low:.1f}, {high:.1f}]. Deleting them would be wrong: large orders are plausible real business, they can still end in refunds, and the live system must score them.
+
+## Feature choices
+- `distance_band` edges (km): 0, 2, 4, 6, 9, infinity (right edge included).
+- `membership_level_code` maps Basic=0, Silver=1, Gold=2. Alphabetical encoding would give Basic=0, Gold=1, Silver=2, which puts Gold below Silver. A model would then read a false order into the column.
+- Features are not scaled here. The modelling scaler is fitted on the training part only (Part B), so test-set statistics do not leak into training.
+- Known simplification: the cleaning and segmentation statistics in Parts A and B are computed on all rows.
+"""
+    Path("docs/data_audit.md").write_text(text, encoding="utf-8")
+
+
+def write_eda(df):
+    five = pd.DataFrame([[c, *df[c].quantile([0, .25, .5, .75, 1]).round(2)] for c in FOUR],
+                        columns=["column", "min", "Q1", "median", "Q3", "max"])
+    outliers = []
+    for c in FOUR:
+        low, high = iqr_fences(df[c])
+        outliers.append([c, round(low, 2), round(high, 2), int(((df[c] < low) | (df[c] > high)).sum())])
+    outliers = pd.DataFrame(outliers, columns=["column", "lower fence", "upper fence", "outliers"])
+    skew = df[FOUR].skew()
+    top = skew.abs().idxmax()
+    corr = df.select_dtypes("number").corr()["refund_requested"].drop("refund_requested")
+    corr = corr.sort_values(key=abs, ascending=False).round(4).rename_axis("column").reset_index(name="correlation")
+    rates = []
+    for g in ["city_tier", "payment_mode", "weather"]:
+        t = df.groupby(g)["refund_requested"].agg(["size", "mean"]).reset_index()
+        t["mean"] = (100 * t["mean"]).round(2)
+        t.columns = [g, "orders", "refund rate %"]
+        rates.append(md_table(t))
+    text = f"""# EDA findings
+
+Computed on the 4,000 unique orders after cleaning (missing ratings are median-filled).
+
+## (a) Five-number summaries
+{md_table(five)}
+
+The most skewed column is `{top}` (skewness {skew[top]:.2f}), because a small number of extreme values stretch one tail far from the median.
+
+## (b) Outliers by the 1.5 x IQR rule
+{md_table(outliers)}
+
+## (c) Correlation with refund_requested
+{md_table(corr)}
+
+## (d) Refund rates
+""" + "\n\n".join(rates) + "\n"
+    Path("docs/eda_findings.md").write_text(text, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    Path("docs").mkdir(exist_ok=True)
+    Path("data/processed").mkdir(parents=True, exist_ok=True)
+    raw = read_orders("data/raw/orders.csv")
+    write_audit(raw)
+    clean = clean_orders(raw)
+    clean.to_csv("data/processed/orders_clean.csv", index=False)
+    write_eda(clean)
+    print("clean", clean.shape, "missing", int(clean.isna().sum().sum()))
