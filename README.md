@@ -14,6 +14,7 @@ Run from the repository root, in this order:
     python -m src.features
     python -m src.segments
     python -m src.train
+    python -m src.train_text
 
 ## Repository layout
 - `data/raw/`: generator output, never edited
