@@ -4,8 +4,6 @@
 Refund-risk prediction, ticket triage and policy-grounded answers for a food-delivery care team. All data is synthetic.
 
 ## Setup
-    python -m venv .venv
-    source .venv/bin/activate
     pip install -r requirements.txt
 
 ## How to reproduce
@@ -22,5 +20,4 @@ Run from the repository root, in this order:
 - `docs/`: reports
 
 ## Versions used
-NumPy 2.5.5, pandas 3.1.1. Add your Python version from `python --version`.
-
+Python 3.14.2, NumPy 2.5.5, pandas 3.1.2
