@@ -81,20 +81,26 @@ def main():
     add("## 3. Tickets per category")
     add(md_table(tk.category.value_counts().sort_index().rename_axis("category").reset_index(name="tickets")))
 
-    x_tr, x_te, y_tr, y_te = train_test_split(tk.ticket_text, tk.category, test_size=0.2,
-                                              random_state=42, stratify=tk.category)
+    # Split once into development and final test sets, then hold out validation
+    # data inside development for classifier selection.
+    x_dev, x_te, y_dev, y_te = train_test_split(
+        tk.ticket_text, tk.category, test_size=0.2, random_state=42, stratify=tk.category)
+    x_tr, x_val, y_tr, y_val = train_test_split(
+        x_dev, y_dev, test_size=0.2, random_state=43, stratify=y_dev)
     classes = sorted(tk.category.unique())
 
     pipe = Pipeline([("tfidf", TfidfVectorizer(analyzer=preprocess)),
                      ("model", LogisticRegression(max_iter=5000))]).fit(x_tr, y_tr)
+    pred1_val = pipe.predict(x_val)
     pred1 = pipe.predict(x_te)
-    text, macro1, f1_1 = evaluate("4. Classifier 1: TF-IDF + logistic regression", y_te, pred1, classes)
+    macro1_val = f1_score(y_val, pred1_val, average="macro")
+    text, macro1, f1_1 = evaluate("4. Classifier 1: TF-IDF + logistic regression (held-out test)", y_te, pred1, classes)
     add(text)
     Path("models").mkdir(exist_ok=True)
     joblib.dump(pipe, "models/ticket_tfidf_v1.pkl")
 
     torch.manual_seed(42)
-    e_tr, e_te = torch.tensor(embed(x_tr)), torch.tensor(embed(x_te))
+    e_tr, e_val, e_te = (torch.tensor(embed(x)) for x in (x_tr, x_val, x_te))
     assert e_tr.shape[1] == 384
     t_tr = torch.tensor([classes.index(c) for c in y_tr])
     model = build_mlp(len(classes))
@@ -112,9 +118,11 @@ def main():
             losses.append([epoch, round(loss.item(), 6)])
     model.eval()
     with torch.no_grad():
+        pred2_val = [classes[j] for j in model(e_val).argmax(1).tolist()]
         pred2 = [classes[j] for j in model(e_te).argmax(1).tolist()]
         train_pred = [classes[j] for j in model(e_tr).argmax(1).tolist()]
-    text, macro2, f1_2 = evaluate("5. Classifier 2: sentence embeddings + PyTorch network", y_te, pred2, classes)
+    macro2_val = f1_score(y_val, pred2_val, average="macro")
+    text, macro2, f1_2 = evaluate("5. Classifier 2: sentence embeddings + PyTorch network (held-out test)", y_te, pred2, classes)
     add(text)
     train_macro = f1_score(y_tr, train_pred, average="macro")
     add(f"Setup: Linear(384, 128), ReLU, Dropout(0.3), Linear(128, 6); CrossEntropyLoss on raw logits; "
@@ -131,7 +139,7 @@ def main():
     comp = pd.DataFrame({"category": classes + ["macro-F1"],
                          "TF-IDF F1": f1_1 + [round(macro1, 4)], "Embedding F1": f1_2 + [round(macro2, 4)]})
     add(md_table(comp))
-    router = "mlp" if macro2 > macro1 else "tfidf"
+    router = "mlp" if macro2_val > macro1_val else "tfidf"
     preds = {"TF-IDF": pred1, "Embedding": pred2}
     order = ["Embedding", "TF-IDF"] if router == "mlp" else ["TF-IDF", "Embedding"]
     train_words = {c: Counter(w for t in x_tr[y_tr == c] for w in set(preprocess(t))) for c in classes}
@@ -151,10 +159,9 @@ def main():
             rows.append([name, t, true, p, cause])
     add(md_table(pd.DataFrame(rows, columns=["classifier", "ticket", "true", "predicted", "likely cause"])))
     chosen = "embedding network" if router == "mlp" else "TF-IDF + logistic regression"
-    add(f"Chosen for routing: **{chosen}**. "
-        + ("It has the higher test macro-F1." if router == "mlp" else
-           "Its test macro-F1 is at least as high, and it is smaller, faster and needs no embedding model.")
-        + " This choice was made on the test set, so its score is likely a little optimistic.")
+    add(f"Validation macro-F1: TF-IDF {macro1_val:.4f}; embedding network {macro2_val:.4f}. "
+        f"Chosen for routing: **{chosen}**, selected using validation macro-F1 only. "
+        "The final test scores above are reported after this selection and were not used to choose the router.")
 
     Path("models/router.json").write_text(json.dumps({"router": router, "classes": classes}), encoding="utf-8")
     Path("docs/text_report.md").write_text("\n\n".join(out) + "\n", encoding="utf-8")
