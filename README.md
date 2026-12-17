@@ -12,6 +12,8 @@ Run from the repository root, in this order:
     python src/generate_data.py
     python -m src.data
     python -m src.features
+    python -m src.segments
+    python -m src.train
 
 ## Repository layout
 - `data/raw/`: generator output, never edited
@@ -20,4 +22,4 @@ Run from the repository root, in this order:
 - `docs/`: reports
 
 ## Versions used
-Python 3.14.2, NumPy 2.5.5, pandas 3.1.2
+Python 3.14.2, NumPy 2.5.5, pandas 3.1.2, scikit-learn 1.9.1, XGBoost 3.4.1, joblib 1.6.0
