@@ -14,7 +14,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 from src.data import md_table
-from src.predict import RISK_THRESHOLD, model_matrix
+from src.predict import model_matrix
 
 SCORING = "average_precision"
 
