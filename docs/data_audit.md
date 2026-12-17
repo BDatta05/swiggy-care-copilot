@@ -40,11 +40,12 @@ Raw shape: 4080 rows, 21 columns. Fully duplicated rows: 80.
 | max | 23.0 | 9.0 | 8874.0 | 14.0 | 80.0 | 290.0 | 5.0 | 65.0 | 1309.0 | 22.0 | 963.0 | 1.0 |
 
 ## Cleaning choices
-- Exact duplicates are removed, keeping the first, leaving 4000 rows.
-- `order_date` is parsed with the explicit format `%d-%m-%Y`.
-- `restaurant_rating` is filled with the median (4.1). Ratings are bounded and can be skewed, so the median is a robust typical value.
-- `customer_age` is filled with the median (41.0). It is not pulled by the extremes of the age range.
-- `is_high_value_order` flags 410 orders outside [-31.0, 705.0]. Deleting them would be wrong: large orders are plausible real business, they can still end in refunds, and the live system must score them.
+## Cleaning choices
+- I removed exact duplicate rows so that no order is counted twice. This leaves 4000 orders.
+- I changed `order_date` from text into a real date (format `%d-%m-%Y`), so that month and weekday can be taken from it.
+- I filled missing restaurant ratings with the median (4.1), the middle value, because a few very low or high ratings do not pull it much.
+- I filled missing customer ages with the median (41.0) for the same reason.
+- I marked 410 orders as high value (outside -31.0 to 705.0 INR) but did not delete them, because large orders are real orders and can also be refunded.
 
 ## Feature choices
 - `distance_band` edges (km): 0, 2, 4, 6, 9, infinity (right edge included).

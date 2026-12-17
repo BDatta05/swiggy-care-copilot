@@ -58,11 +58,12 @@ Raw shape: {a['shape'][0]} rows, {a['shape'][1]} columns. Fully duplicated rows:
 {md_table(desc)}
 
 ## Cleaning choices
-- Exact duplicates are removed, keeping the first, leaving {len(clean)} rows.
-- `order_date` is parsed with the explicit format `%d-%m-%Y`.
-- `restaurant_rating` is filled with the median ({raw.drop_duplicates()['restaurant_rating'].median()}). Ratings are bounded and can be skewed, so the median is a robust typical value.
-- `customer_age` is filled with the median ({raw.drop_duplicates()['customer_age'].median()}). It is not pulled by the extremes of the age range.
-- `is_high_value_order` flags {int(clean['is_high_value_order'].sum())} orders outside [{low:.1f}, {high:.1f}]. Deleting them would be wrong: large orders are plausible real business, they can still end in refunds, and the live system must score them.
+## Cleaning choices
+- I removed exact duplicate rows so that no order is counted twice. This leaves {len(clean)} orders.
+- I changed `order_date` from text into a real date (format `%d-%m-%Y`), so that month and weekday can be taken from it.
+- I filled missing restaurant ratings with the median ({raw.drop_duplicates()['restaurant_rating'].median()}), the middle value, because a few very low or high ratings do not pull it much.
+- I filled missing customer ages with the median ({raw.drop_duplicates()['customer_age'].median()}) for the same reason.
+- I marked {int(clean['is_high_value_order'].sum())} orders as high value (outside {low:.1f} to {high:.1f} INR) but did not delete them, because large orders are real orders and can also be refunded.
 
 ## Feature choices
 - `distance_band` edges (km): 0, 2, 4, 6, 9, infinity (right edge included).
