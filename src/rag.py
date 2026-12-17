@@ -49,11 +49,22 @@ def save_store(store, path=STORE_PATH):
     Path(path).write_text(json.dumps(store), encoding="utf-8")
 
 
+def expand_query(query):
+    """Add policy vocabulary for common customer paraphrases before semantic search."""
+    q = query.lower()
+    additions = []
+    if any(term in q for term in ("after an hour", "waiting an hour", "late", "delay", "delayed", "wait")):
+        additions.extend(["late delivery", "promised ETA", "minutes late", "wallet credit", "delivery compensation"])
+    if any(term in q for term in ("nobody solved", "not solved", "unresolved", "no response", "three days", "3 days", "escalat")):
+        additions.extend(["unresolved ticket", "48 hours", "escalated", "senior care executive"])
+    return query + " " + " ".join(additions)
+
+
 def retrieve(query, k=3, store=None):
     """Top k chunks as {chunk_id, text, score}, highest score first."""
     if store is None:
         store = json.loads(Path(STORE_PATH).read_text(encoding="utf-8"))
-    q = embed_texts([query])[0]
+    q = embed_texts([expand_query(query)])[0]
     scored = [{"chunk_id": c["chunk_id"], "text": c["text"], "score": cosine_sim(q, c["vector"])} for c in store]
     return sorted(scored, key=lambda c: -c["score"])[:k]
 
