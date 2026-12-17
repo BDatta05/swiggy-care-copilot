@@ -2,7 +2,7 @@
 import json
 import re
 from pathlib import Path
-from src.rag import retrieve
+from src.rag import is_policy_question, retrieve
 
 TEMPLATE_PATH = "prompts/system_prompt.md"
 CONFIG_PATH = "data/processed/rag_config.json"
@@ -44,7 +44,12 @@ def mock_llm(prompt):
 
 
 def answer(query):
+    # Refuse unrelated questions before searching the policy handbook.
+    if not is_policy_question(query):
+        return REFUSAL
+
     chunks = retrieve(query, k=3)
-    if chunks[0]["score"] < min_score():
-        chunks = []
+    if not chunks or chunks[0]["score"] < min_score():
+        return REFUSAL
+
     return mock_llm(build_prompt(query, chunks, []))
