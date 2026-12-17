@@ -8,13 +8,28 @@ import joblib
 from nltk.stem import PorterStemmer
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
+# Keep negation words because they change the meaning of customer complaints.
+NEGATION_WORDS = {
+    "no", "nor", "not", "never", "without",
+    "neither", "nobody", "nothing", "nowhere", "none"
+}
+STOP_WORDS = ENGLISH_STOP_WORDS.difference(NEGATION_WORDS)
+
 MODEL_NAME = "all-MiniLM-L6-v2"
 STEMMER = PorterStemmer()
 
 
 def clean_text(s):
-    """Lowercase, remove noise, remove punctuation and digits, return a list of words."""
+    """Lowercase, expand common negations, remove noise and return words."""
     s = str(s).lower()
+
+    # Preserve the meaning of common contractions before removing punctuation.
+    s = re.sub(r"\bcan't\b", "can not", s)
+    s = re.sub(r"\bwon't\b", "will not", s)
+    s = re.sub(r"\bshan't\b", "shall not", s)
+    s = re.sub(r"\bain't\b", "is not", s)
+    s = re.sub(r"n't\b", " not", s)
+
     s = re.sub(r"(https?://|www\.)\S+", " ", s)
     s = re.sub(r"@\w+", " ", s)
     s = re.sub(r"\border\s*#\s*ord\d+", " ", s)
@@ -25,8 +40,8 @@ def clean_text(s):
 
 
 def preprocess(s):
-    """clean_text, then stop-word removal and Porter stemming."""
-    return [STEMMER.stem(w) for w in clean_text(s) if w not in ENGLISH_STOP_WORDS]
+    """Clean text, preserve negations, remove other stop words and stem."""
+    return [STEMMER.stem(w) for w in clean_text(s) if w not in STOP_WORDS]
 
 
 def tfidf_manual(corpus, doc_index, term):
@@ -67,7 +82,7 @@ def _router():
         return info, joblib.load("models/ticket_tfidf_v1.pkl")
     import torch
     model = build_mlp(len(info["classes"]))
-    model.load_state_dict(torch.load("models/ticket_mlp_v1.pt"))
+    model.load_state_dict(torch.load("models/ticket_mlp_v1.pt", map_location="cpu", weights_only=True))
     return info, model.eval()
 
 

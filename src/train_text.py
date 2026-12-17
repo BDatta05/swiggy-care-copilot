@@ -54,6 +54,11 @@ def main():
     add("Routing only needs different forms of a word to match each other, not to be readable words. "
         "Stemming does that, is fast, and needs no dictionary download when the system runs.")
 
+    add("Negation handling: common negative words such as not, no, nor, never and without "
+        "are deliberately retained because they change the meaning of customer complaints. "
+        "Common contractions such as can't and didn't are expanded to preserve negation. "
+        "This helps distinguish statements such as refund received from refund not received.")
+
     add("## 2. Bag of Words and TF-IDF")
     rows = []
     for name, vec in [("Bag of Words", CountVectorizer(analyzer=preprocess)), ("TF-IDF", TfidfVectorizer(analyzer=preprocess))]:
@@ -129,9 +134,9 @@ def main():
         f"Adam with learning rate {LR}; {EPOCHS} full-batch epochs. Dropout is the regularization, because "
         "the training set is small and it stops the network relying on a few embedding values.")
     add(md_table(pd.DataFrame(losses, columns=["epoch", "training loss"])))
-    gap = train_macro - macro2
+    gap = train_macro - macro2_val
     add(f"Loss fell from {losses[0][1]} at epoch 10 to {losses[-1][1]} at epoch {EPOCHS}, so the network fits the training tickets. "
-        f"Train macro-F1 is {train_macro:.4f} against {macro2:.4f} on test (gap {gap:.4f}), "
+        f"Train macro-F1 is {train_macro:.4f} against {macro2_val:.4f} on validation (gap {gap:.4f}), "
         + ("which suggests some overfitting." if gap > 0.03 else "which suggests little overfitting."))
     torch.save(model.state_dict(), "models/ticket_mlp_v1.pt")
 
@@ -162,6 +167,23 @@ def main():
     add(f"Validation macro-F1: TF-IDF {macro1_val:.4f}; embedding network {macro2_val:.4f}. "
         f"Chosen for routing: **{chosen}**, selected using validation macro-F1 only. "
         "The final test scores above are reported after this selection and were not used to choose the router.")
+
+    add("## 7. Evaluation protocol and limitations")
+    add(
+        "The dataset contains 900 synthetic single-label tickets, with 150 tickets per category. "
+        "A stratified 64/16/20 split produces 576 training, 144 validation and 180 final test tickets "
+        "(96/24/30 per category). The initial development/test split uses random_state=42 and the "
+        "training/validation split uses random_state=43; the neural network uses torch.manual_seed(42). "
+        "The classifier TF-IDF pipeline is fitted on training tickets only. The separate corpus-wide "
+        "Bag-of-Words and TF-IDF table is descriptive analysis and is not used to train or select the classifier. "
+        "Sentence embeddings use the pretrained all-MiniLM-L6-v2 encoder with 384 dimensions; the encoder "
+        "is not fine-tuned on ticket labels. The final test set is reserved for reporting after model selection "
+        "on validation macro-F1. The confidence returned by the prediction function is an uncalibrated model "
+        "score and should not be interpreted as a verified probability of correctness. The dataset is synthetic, "
+        "so these results do not establish performance on real customer tickets. Some tickets contain multiple "
+        "complaints but have one assigned category; a production system may need multilabel classification or "
+        "a clearly defined primary-intent annotation policy."
+    )
 
     Path("models/router.json").write_text(json.dumps({"router": router, "classes": classes}), encoding="utf-8")
     Path("docs/text_report.md").write_text("\n\n".join(out) + "\n", encoding="utf-8")
