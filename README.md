@@ -16,7 +16,6 @@ Run from the repository root, in this order:
     python -m src.train
     python -m src.train_text
     python -m src.eval_rag
-    python -m src.eval_rag
 
 ## Repository layout
 - `data/raw/`: generator output, never edited
