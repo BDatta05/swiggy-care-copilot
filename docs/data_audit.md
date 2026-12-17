@@ -40,11 +40,10 @@ Raw shape: 4080 rows, 21 columns. Fully duplicated rows: 80.
 | max | 23.0 | 9.0 | 8874.0 | 14.0 | 80.0 | 290.0 | 5.0 | 65.0 | 1309.0 | 22.0 | 963.0 | 1.0 |
 
 ## Cleaning choices
-## Cleaning choices
 - I removed exact duplicate rows so that no order is counted twice. This leaves 4000 orders.
 - I changed `order_date` from text into a real date (format `%d-%m-%Y`), so that month and weekday can be taken from it.
 - I filled missing restaurant ratings with the median (4.1), the middle value, because a few very low or high ratings do not pull it much.
-- I filled missing customer ages with the median (41.0) for the same reason.
+- I filled missing customer ages with the median (41.0) because it is a realistic middle age that extreme values do not pull, unlike the mean.
 - I marked 410 orders as high value (outside -31.0 to 705.0 INR) but did not delete them, because large orders are real orders and can also be refunded.
 
 ## Feature choices

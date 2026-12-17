@@ -58,11 +58,10 @@ Raw shape: {a['shape'][0]} rows, {a['shape'][1]} columns. Fully duplicated rows:
 {md_table(desc)}
 
 ## Cleaning choices
-## Cleaning choices
 - I removed exact duplicate rows so that no order is counted twice. This leaves {len(clean)} orders.
 - I changed `order_date` from text into a real date (format `%d-%m-%Y`), so that month and weekday can be taken from it.
 - I filled missing restaurant ratings with the median ({raw.drop_duplicates()['restaurant_rating'].median()}), the middle value, because a few very low or high ratings do not pull it much.
-- I filled missing customer ages with the median ({raw.drop_duplicates()['customer_age'].median()}) for the same reason.
+- I filled missing customer ages with the median ({raw.drop_duplicates()['customer_age'].median()}) because it is a realistic middle age that extreme values do not pull, unlike the mean.
 - I marked {int(clean['is_high_value_order'].sum())} orders as high value (outside {low:.1f} to {high:.1f} INR) but did not delete them, because large orders are real orders and can also be refunded.
 
 ## Feature choices
