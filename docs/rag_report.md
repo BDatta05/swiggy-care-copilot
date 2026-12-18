@@ -44,15 +44,15 @@ Top-1 result of each method:
 | 11 | P11 | P11 (hit) | F007 (miss) | P11 (hit) | F007 (miss) |
 | 12 | P12 | P03 (miss) | F014 (hit) | P02 (miss) | F002 (miss) |
 
-- Q1: semantic (section) returned P04. Likely reason: its wording is close in meaning to the question, while the right policy differs ('reached after an hour, the wait' vs '60 minutes after the promised ETA').
-- Q1: semantic (fixed) returned F004. Likely reason: fixed-size cuts split the policy, so no single piece carries its full meaning.
+- Q1: semantic (section) returned P04. Likely reason: the question's 'after an hour' matches the food quality rule 'within 1 hour of delivery', and it mentions food, not lateness.
+- Q1: semantic (fixed) returned F004. Likely reason: the question's 'after an hour' matches the food quality rule 'within 1 hour of delivery', and it mentions food, not lateness.
 - Q2: keyword failed, semantic succeeded. Vocabulary gap: 'money back in my bank' vs 'refunds to the original payment method'.
 - Q3: keyword failed, semantic succeeded. Vocabulary gap: 'forgot to include my raita' vs 'missing item'.
 - Q5: keyword failed, semantic succeeded. Vocabulary gap: 'debited, did not go through' vs 'deducted, not confirmed'.
 - Q6: keyword failed, semantic succeeded. Vocabulary gap: 'cash, 3000 rupee' vs 'Cash on Delivery, up to 2000 INR'.
 - Q8: keyword failed, semantic succeeded. Vocabulary gap: 'two coupons together' vs 'one promo code'.
 - Q11: semantic (fixed) returned F007. Likely reason: fixed-size cuts split the policy, so no single piece carries its full meaning.
-- Q12: semantic (section) returned P03. Likely reason: its wording is close in meaning to the question, while the right policy differs ('nobody solved, three days' vs 'unresolved for 48 hours, escalated').
+- Q12: semantic (section) returned P03. Likely reason: the question describes an unsolved issue without the words 'escalate' or 'unresolved', so it looks like a problem report such as a missing item.
 
 ## 4. Hallucination check
 
