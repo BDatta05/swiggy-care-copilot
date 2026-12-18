@@ -1,17 +1,11 @@
 """Parts B and F: load saved models and predict refund risk."""
 from pathlib import Path
 import joblib
-import json
 import pandas as pd
 from src.features import build_features
 
-# Threshold selected on validation data by src.train.
-def risk_threshold(version="v2"):
-    config = Path("models/risk_config.json")
-    if config.exists():
-        return float(json.loads(config.read_text(encoding="utf-8"))[version])
-    # Backward-compatible fallback for older saved models.
-    return 0.2
+# Cheapest threshold in the cost table of docs/modelling_report.md
+RISK_THRESHOLD = 0.2
 FILES = {"v1": "models/model_v1.pkl", "v2": "models/model_v2.pkl"}
 SEGMENTS = [0, 1, 2]
 DROP = ["order_id", "customer_id", "order_date", "city", "city_tier", "cuisine_category",
@@ -52,7 +46,7 @@ def predict_batch(input_csv, output_csv, version="v2"):
     orders = pd.read_csv(input_csv)
     probs = load_model(version).predict_proba(_prepare(orders))[:, 1]
     out = pd.DataFrame({"order_id": orders["order_id"], "risk_probability": probs,
-                        "is_risky": probs >= risk_threshold(version)})
+                        "is_risky": probs >= RISK_THRESHOLD})
     Path(output_csv).parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(output_csv, index=False)
     return out

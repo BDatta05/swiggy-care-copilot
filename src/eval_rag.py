@@ -113,7 +113,7 @@ def main():
     good = sum(a.endswith(f"[{pid}]") for a, (_, pid) in zip(answers[:12], queries[:12]))
     wrongly = sum(a == REFUSAL for a in answers[:12])
     refused = sum(a == REFUSAL for a in answers[12:])
-    add("## 4. Initial retrieval and threshold-based refusal check\n\n" + md_table(pd.DataFrame(
+    add("## 4. Hallucination check\n\n" + md_table(pd.DataFrame(
         [[q, pid, s["chunk_id"], round(s["score"], 4), a] for (q, pid), s, a in zip(queries, scores, answers)],
         columns=["question", "expected", "top-1", "score", "answer"])))
     add(f"MIN_SCORE = {threshold}. Evidence: the highest top-1 score of an out-of-scope question was {highest_out:.4f}, "
@@ -129,18 +129,7 @@ Retrieval shows which policy an answer came from, so a care agent can check it.
 It can also refuse when no policy is close enough to the question.
 A trained model is better for predicting refund risk (Part B).
 That task learns patterns across delay, rating and order history, which no policy text contains.""")
-    report_path = Path("docs/rag_report.md")
-    generated_report = "\n\n".join(out).rstrip() + "\n"
-    appendix_heading = "## 6. Query expansion and policy-scope improvements"
-
-    # Preserve the manually documented implementation and evaluation sections.
-    if report_path.exists():
-        existing_report = report_path.read_text(encoding="utf-8")
-        if appendix_heading in existing_report:
-            appendix = existing_report[existing_report.index(appendix_heading):].strip()
-            generated_report = generated_report.rstrip() + "\n\n" + appendix + "\n"
-
-    report_path.write_text(generated_report, encoding="utf-8")
+    Path("docs/rag_report.md").write_text("\n\n".join(out) + "\n", encoding="utf-8")
     print("\n\n".join(out[-6:]))
 
 
