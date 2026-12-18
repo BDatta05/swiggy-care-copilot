@@ -1,4 +1,5 @@
 """Parts B and F: load saved models and predict refund risk."""
+from functools import lru_cache
 from pathlib import Path
 import joblib
 import pandas as pd
@@ -21,17 +22,28 @@ def model_matrix(df):
     return X
 
 
+@lru_cache(maxsize=None)
 def load_model(version):
     return joblib.load(FILES[version])
 
 
+@lru_cache(maxsize=1)
+def _segment_lookup():
+    table = pd.read_csv("data/processed/customer_segments.csv")
+    return dict(zip(table.customer_id, table.segment))
+
+
+@lru_cache(maxsize=1)
+def _segmenter():
+    return joblib.load("models/segmenter.pkl")
+
+
 def _prepare(orders):
     feats = build_features(orders)
-    table = pd.read_csv("data/processed/customer_segments.csv")
-    feats["segment"] = feats["customer_id"].map(dict(zip(table.customer_id, table.segment)))
+    feats["segment"] = feats["customer_id"].map(_segment_lookup())
     new = feats["segment"].isna()
     if new.any():  # unseen customer: assign with the saved segmenter
-        seg = joblib.load("models/segmenter.pkl")
+        seg = _segmenter()
         cols = list(seg["scaler"].feature_names_in_)
         feats.loc[new, "segment"] = seg["kmeans"].predict(seg["scaler"].transform(feats.loc[new, cols]))
     return model_matrix(feats)
