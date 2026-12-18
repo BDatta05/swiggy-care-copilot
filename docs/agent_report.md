@@ -8,13 +8,13 @@
 | 2 | Order-like ID that is not ORD + 6 digits (and no valid ID) | none | polite refusal |
 | 3 | Valid order ID in the message, or a remembered ID when the message is about lateness, delay, waiting or compensation | get_order_details, then check_delay_compensation (whatever the ticket class) | delay and P01 compensation |
 | 3a | Order not found | get_order_details only | polite refusal |
-| 3b | Rule 3 and the message or class is about a refund | also predict_refund_risk | adds the risk score |
+| 3b | Rule 3 and the message mentions a refund or risk | also predict_refund_risk | risk score goes in the trace and prompt as an internal note, never in the customer answer |
 | 4 | Asks about name or remembered order ("remind me", "my name", "which order") | none (key facts) | answer tagged [MEMORY] |
 | 5 | Asks what was said before ("earlier", "did I ask") | none (vector memory recall) | answer tagged [MEMORY] with turn number |
 | 6 | Introduces themselves, no question | none | greeting tagged [MEMORY] |
 | 7 | Anything else (a policy question) | search_policy | answer from the top policy, or refusal below MIN_SCORE |
 
-Recalled turns exclude earlier questions about the conversation itself. Rules 4 to 6 apply only when the message has no valid order ID. The ticket class is recorded in the trace, picks rule 3b, and rule 7 is the default path when no order is involved.
+Recalled turns exclude earlier questions about the conversation itself. Rules 4 to 6 apply only when the message has no valid order ID. The ticket class is recorded in the trace and in the Thought. It never blocks an order lookup, and rule 7 is the default path when no order is involved.
 
 ## 2. Validation behaviour
 
@@ -32,10 +32,10 @@ Buffer limit: 150 approximated tokens (words). "Tokens" is the size of the buffe
 |---|---|---|---|---|---|---|---|
 | 1 | Hi, I am Aarav from Pune. | Nice to meet you, Aarav. I have noted that you are from Pune. How can I help with your order? [MEMORY] | none | 0 | no | - | key facts |
 | 2 | My order ORD000266 was very late. | Order ORD000266 was promised in 30 minutes and delivered in 134 minutes, a delay of 104 minutes. Under policy P01 you receive INR 100 wallet credit. [P01] | get_order_details, check_delay_compensation | 27 | no | turn 1 (0.15) | order tools |
-| 3 | Will I get any compensation for it? | Order ORD000266 was promised in 30 minutes and delivered in 134 minutes, a delay of 104 minutes. Under policy P01 you receive INR 100 wallet credit. Refund risk score: 0.8531 (high). [P01] | get_order_details, check_delay_compensation, predict_refund_risk | 60 | no | turn 2 (0.11); turn 1 (0.05) | order tools |
-| 4 | Also what is the refund timeline for UPI? | Approved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed. [P02] | search_policy | 99 | no | turn 2 (0.27); turn 3 (0.22) | policy retrieval |
-| 5 | Can I use two promo codes next time? | Only one promo code can be applied to an order. Expired or minimum-value-not-met codes are rejected at checkout. Discounts are not combinable with wallet cashback offers. [P08] | search_policy | 146 | yes | turn 2 (0.24); turn 3 (0.15) | policy retrieval |
-| 6 | How do I change my registered mobile number? | The registered mobile number can be changed from the account settings after verifying a one-time password sent to the existing number. Accounts locked after repeated failed sign-in attempts are unlocked after identity verification. [P09] | search_policy | 127 | yes | turn 5 (0.22); turn 2 (0.13) | policy retrieval |
+| 3 | Will I get any compensation for it? | Order ORD000266 was promised in 30 minutes and delivered in 134 minutes, a delay of 104 minutes. Under policy P01 you receive INR 100 wallet credit. [P01] | get_order_details, check_delay_compensation | 60 | no | turn 2 (0.11); turn 1 (0.05) | order tools |
+| 4 | Also what is the refund timeline for UPI? | Approved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed. [P02] | search_policy | 94 | no | turn 2 (0.27); turn 3 (0.22) | policy retrieval |
+| 5 | Can I use two promo codes next time? | Only one promo code can be applied to an order. Expired or minimum-value-not-met codes are rejected at checkout. Discounts are not combinable with wallet cashback offers. [P08] | search_policy | 147 | no | turn 2 (0.24); turn 3 (0.15) | policy retrieval |
+| 6 | How do I change my registered mobile number? | The registered mobile number can be changed from the account settings after verifying a one-time password sent to the existing number. Accounts locked after repeated failed sign-in attempts are unlocked after identity verification. [P09] | search_policy | 149 | yes | turn 5 (0.22); turn 2 (0.13) | policy retrieval |
 | 7 | Do Gold members get free delivery? | Gold members get free delivery on orders above 199 INR and priority handling of care tickets. Membership is granted to customers with 12 or more orders in the last 90 days. [P11] | search_policy | 130 | yes | turn 2 (0.19); turn 3 (0.19) | policy retrieval |
 | 8 | The app freezes on the cart page. | For crashes, freezing or blank screens, customers should update the app to the latest version and clear its cache. If the problem continues, care logs a technical ticket and shares the ticket number. [P10] | search_policy | 115 | yes | turn 2 (0.19); turn 7 (0.13) | policy retrieval |
 | 9 | What is the cancellation fee after the restaurant accepts? | An order can be cancelled free of charge within 60 seconds of placing it. After the restaurant accepts the order, a cancellation fee equal to 50 percent of the order value applies. Once the order is picked up it cannot be cancelled. [P07] | search_policy | 148 | yes | turn 4 (0.32); turn 7 (0.31) | policy retrieval |

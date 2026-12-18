@@ -25,13 +25,13 @@ RULES = """| # | Condition (checked in this order) | Tools used | Result |
 | 2 | Order-like ID that is not ORD + 6 digits (and no valid ID) | none | polite refusal |
 | 3 | Valid order ID in the message, or a remembered ID when the message is about lateness, delay, waiting or compensation | get_order_details, then check_delay_compensation (whatever the ticket class) | delay and P01 compensation |
 | 3a | Order not found | get_order_details only | polite refusal |
-| 3b | Rule 3 and the message or class is about a refund | also predict_refund_risk | adds the risk score |
+| 3b | Rule 3 and the message mentions a refund or risk | also predict_refund_risk | risk score goes in the trace and prompt as an internal note, never in the customer answer |
 | 4 | Asks about name or remembered order ("remind me", "my name", "which order") | none (key facts) | answer tagged [MEMORY] |
 | 5 | Asks what was said before ("earlier", "did I ask") | none (vector memory recall) | answer tagged [MEMORY] with turn number |
 | 6 | Introduces themselves, no question | none | greeting tagged [MEMORY] |
 | 7 | Anything else (a policy question) | search_policy | answer from the top policy, or refusal below MIN_SCORE |
 
-Recalled turns exclude earlier questions about the conversation itself. Rules 4 to 6 apply only when the message has no valid order ID. The ticket class is recorded in the trace, picks rule 3b, and rule 7 is the default path when no order is involved."""
+Recalled turns exclude earlier questions about the conversation itself. Rules 4 to 6 apply only when the message has no valid order ID. The ticket class is recorded in the trace and in the Thought. It never blocks an order lookup, and rule 7 is the default path when no order is involved."""
 
 
 def main():

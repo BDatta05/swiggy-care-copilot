@@ -87,13 +87,14 @@ def run_agent(message, session=None):
                 f"{order['actual_delivery_min']} minutes, a delay of {comp['delay_min']} minutes. ")
         text += (f"Under policy {comp['policy_id']} you receive INR {comp['compensation_inr']} wallet credit."
                  if comp["compensation_inr"] else f"Under policy {comp['policy_id']} no compensation applies, since it needs a delay of 30 minutes or more.")
-        if category == "refund_status" or re.search(r"\b(refund|risk)\b", msg, re.I):
+        risk_chunk = []
+        if re.search(r"\b(refund|risk)\b", msg, re.I):
             step("The customer asks about a refund, so I also check the refund risk.", "predict_refund_risk", {"order_id": order_id}, None)
             risk = tools.predict_refund_risk(order_id)
             called.append("predict_refund_risk")
             trace[-1]["observation"] = risk
-            text += f" Refund risk score: {risk['risk_probability']} ({'high' if risk['high_risk'] else 'normal'})."
-        chunks = [{"chunk_id": comp["policy_id"], "text": text}]
+            risk_chunk = [{"chunk_id": "RISK", "text": f"Internal note, not for the customer: refund risk {risk['risk_probability']} ({'high' if risk['high_risk'] else 'normal'})."}]
+        chunks = [{"chunk_id": comp["policy_id"], "text": text}] + risk_chunk
         used = "order tools"
     elif session.facts.get("name") and not msg.endswith("?") and re.search(r"\b(I am|My name is|from)\b", msg):
         step("The customer is introducing themselves, so I greet them and note the facts.", "greet", {}, dict(facts))
