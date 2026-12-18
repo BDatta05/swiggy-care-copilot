@@ -40,7 +40,16 @@ def main():
     add = out.append
 
     add("## 1. Cleaning examples")
-    sample = tk.sample(5, random_state=42)
+    picks = []
+    for kind in ["url", "social", "orderref", "digits", "upper"]:
+        t = tk.ticket_text
+        mask = {"url": t.str.contains("http", regex=False),
+                "social": t.str.contains("@support", regex=False),
+                "orderref": t.str.contains("ORD", regex=False) & t.str.contains("#", regex=False),
+                "digits": t.str.contains(r"\d", regex=True) & ~t.str.contains("ORD", regex=False),
+                "upper": t.str.isupper()}[kind]
+        picks.append(next(i for i in tk.index[mask] if i not in picks))
+    sample = tk.loc[picks]
     add(md_table(pd.DataFrame({"original": sample.ticket_text.values,
                                "cleaned": [" ".join(clean_text(t)) for t in sample.ticket_text]})))
     lemma = WordNetLemmatizer()

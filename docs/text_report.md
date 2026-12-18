@@ -4,11 +4,11 @@
 
 | original | cleaned |
 |---|---|
-| the wallet payment did not go through yet money is gone, also unable to update my delivery address in the application | the wallet payment did not go through yet money is gone also unable to update my delivery address in the application |
-| the promo code field does not load and the screen goes blank, need a quick solution | the promo code field does not load and the screen goes blank need a quick solution |
-| I have been waiting since 46 minutes beyond the promised time, please help | i have been waiting since minutes beyond the promised time please help |
-| Cancelled my order last week and the money has not returned, also they packed the wrong item and forgot the extra side, this is urgent!!! | cancelled my order last week and the money has not returned also they packed the wrong item and forgot the extra side this is urgent |
-| food still has not reached me after waiting so long, kindly resolve | food still has not reached me after waiting so long kindly resolve |
+| incomplete order delivered, the raita is absent https://help.example.com/t/6474 | incomplete order delivered the raita is absent |
+| kyc verification is stuck and I cannot continue @support #worstservice | kyc verification is stuck and i cannot continue |
+| how many more days will the refund take to reflect, also why is my dinner so delayed, please help order #ORD003456 | how many more days will the refund take to reflect also why is my dinner so delayed please help |
+| where is my refund, it has been 4 days since the cancellation | where is my refund it has been days since the cancellation |
+| GOT PANEER INSTEAD OF CHICKEN, WRONG ITEM DELIVERED, THIS IS URGENT | got paneer instead of chicken wrong item delivered this is urgent |
 
 I chose Porter stemming. Words where it differs from lemmatization (verb form):
 
