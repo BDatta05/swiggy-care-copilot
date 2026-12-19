@@ -76,21 +76,35 @@ Raw shape: {a['shape'][0]} rows, {a['shape'][1]} columns. Fully duplicated rows:
 def write_eda(df):
     five = pd.DataFrame([[c, *df[c].quantile([0, .25, .5, .75, 1]).round(2)] for c in FOUR],
                         columns=["column", "min", "Q1", "median", "Q3", "max"])
-    outliers = []
+    outliers, counts = [], {}
     for c in FOUR:
         low, high = iqr_fences(df[c])
-        outliers.append([c, round(low, 2), round(high, 2), int(((df[c] < low) | (df[c] > high)).sum())])
+        counts[c] = int(((df[c] < low) | (df[c] > high)).sum())
+        outliers.append([c, round(low, 2), round(high, 2), counts[c]])
     outliers = pd.DataFrame(outliers, columns=["column", "lower fence", "upper fence", "outliers"])
     skew = df[FOUR].skew()
     top = skew.abs().idxmax()
     corr = df.select_dtypes("number").corr()["refund_requested"].drop("refund_requested")
     corr = corr.sort_values(key=abs, ascending=False).round(4).rename_axis("column").reset_index(name="correlation")
-    rates = []
+    med, mx = df["order_value_inr"].median(), df["order_value_inr"].max()
+    notes_a = f"Order value has a median of {med:.0f} INR but a maximum of {mx:.0f} INR, about {mx / med:.0f} times the median."
+    worst = max(counts, key=counts.get)
+    injected = int((df["order_value_inr"] >= 4500).sum())
+    notes_b = (f"`{worst}` has the most outliers ({counts[worst]}, {100 * counts[worst] / len(df):.1f} percent of orders). "
+               f"Only {injected} of the {counts['order_value_inr']} flagged order values are above 4,500 INR (the injected extremes); "
+               "the rest are ordinary large baskets, which is why the rule flags far more than the injected values.")
+    notes_c = (f"The strongest correlation with refund_requested is `{corr.column[0]}` ({corr.correlation[0]}), followed by "
+               f"`{corr.column[1]}` ({corr.correlation[1]}). Every other column has an absolute correlation of "
+               f"{corr.correlation.iloc[2:].abs().max():.2f} or less, so no single column predicts refunds on its own.")
+    rates, notes_d = [], []
     for g in ["city_tier", "payment_mode", "weather"]:
         t = df.groupby(g)["refund_requested"].agg(["size", "mean"]).reset_index()
         t["mean"] = (100 * t["mean"]).round(2)
         t.columns = [g, "orders", "refund rate %"]
         rates.append(md_table(t))
+        hi, lo = t.loc[t["refund rate %"].idxmax()], t.loc[t["refund rate %"].idxmin()]
+        notes_d.append(f"- {g}: `{hi[g]}` has the highest refund rate ({hi['refund rate %']}%) and `{lo[g]}` the lowest "
+                       f"({lo['refund rate %']}%), a gap of {hi['refund rate %'] - lo['refund rate %']:.2f} percentage points.")
     text = f"""# EDA findings
 
 Computed on the 4,000 unique orders after cleaning (missing ratings are median-filled).
@@ -98,16 +112,20 @@ Computed on the 4,000 unique orders after cleaning (missing ratings are median-f
 ## (a) Five-number summaries
 {md_table(five)}
 
-The most skewed column is `{top}` (skewness {skew[top]:.2f}), because a small number of extreme values stretch one tail far from the median.
+The most skewed column is `{top}` (skewness {skew[top]:.2f}), because a small number of extreme values stretch one tail far from the median. {notes_a}
 
 ## (b) Outliers by the 1.5 x IQR rule
 {md_table(outliers)}
 
+{notes_b}
+
 ## (c) Correlation with refund_requested
 {md_table(corr)}
 
+{notes_c}
+
 ## (d) Refund rates
-""" + "\n\n".join(rates) + "\n"
+""" + "\n\n".join(rates) + "\n\n" + "\n".join(notes_d) + "\n"
     Path("docs/eda_findings.md").write_text(text, encoding="utf-8")
 
 
