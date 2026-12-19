@@ -71,6 +71,10 @@ def main():
         + confusion(y_te, models["logistic regression"].predict(X_te)))
     add("## 4. Ensembles and cross-validation (metrics at threshold 0.5)\n\n" + md_table(pd.DataFrame(rows)))
     add("\n".join(gaps))
+    best_cv = max(rows, key=lambda r: r["CV AUC mean"])
+    overfit = [g[2:].split(":")[0] for g in gaps if "strong overfitting" in g]
+    add(f"Before tuning, {best_cv['model']} has the best cross-validated AUC ({best_cv['CV AUC mean']}). "
+        + (f"{' and '.join(overfit)} fit the training data almost perfectly but score much lower on unseen folds, so extra complexity alone did not help." if overfit else "No model shows strong overfitting."))
     for name in ["random forest", "XGBoost"]:
         add(f"{name} confusion matrix (untuned):\n\n" + confusion(y_te, models[name].predict(X_te)))
 
@@ -97,6 +101,8 @@ def main():
         add(f"{n} confusion matrix:\n\n" + confusion(y_te, s.best_estimator_.predict(X_te)))
     add(f"Champion (chosen by cross-validated score, not test score): **{champ_name}**. "
         f"For reference, untuned logistic regression has CV average precision {cv_ap['logistic regression']:.4f}.")
+    add(f"Tuning moved the random forest's cross-validated average precision from {cv_ap['random forest']:.4f} to {grid.best_score_:.4f} "
+        f"and XGBoost's from {cv_ap['XGBoost']:.4f} to {rand.best_score_:.4f}. The gain shows how much of the untuned gap was overfitting that restricting tree depth and leaf size can reduce.")
 
     probs = champion.predict_proba(X_te)[:, 1]
     rows = []
@@ -111,6 +117,11 @@ def main():
     add("## 6. Decision threshold (FP = INR 15, FN = INR 120)\n\n" + md_table(costs))
     add(f"Cheapest threshold: {best_t}, recorded as RISK_THRESHOLD. Limitation: this was chosen on the test set, "
         "so the cost shown is likely optimistic for new data.")
+    first, last = costs.iloc[0], costs.iloc[-1]
+    add(f"Raising the threshold from {first['threshold']} to {last['threshold']} cuts false alarms from {int(first['FP'])} to {int(last['FP'])}, "
+        f"but missed refunds rise from {int(first['FN'])} to {int(last['FN'])} and recall falls from {first['recall']} to {last['recall']}. "
+        f"A missed refund costs INR 120 against INR 15 for a false alarm, 8 times as much, so catching more refunds pays for the extra checks. "
+        + ("The cheapest threshold is the lowest one tested, so an even lower threshold might cost less still." if best_t == costs['threshold'].min() else ""))
     if best_t != RISK_THRESHOLD:
         print(f"ACTION NEEDED: set RISK_THRESHOLD = {best_t} in src/predict.py and rerun")
 
@@ -123,6 +134,8 @@ def main():
     add(md_table(pd.DataFrame([[n, int((v == 0).sum())] for n, v in coefs.items()],
                               columns=["penalty", "coefficients exactly zero"])))
     add("Features removed by L1: " + (", ".join(removed) or "none") + ".")
+    kept = [c for c, v in zip(X.columns, coefs["L1"]) if v != 0]
+    add(f"L1 keeps {len(kept)} features: " + (", ".join(kept) or "none") + ". These are the inputs a sparse model relies on, while L2 keeps every feature with a smaller weight.")
 
     forest = grid.best_estimator_
     imp = pd.Series(forest.feature_importances_, index=X.columns).sort_values(ascending=False).head(10)

@@ -45,6 +45,9 @@ def main():
     joblib.dump({"scaler": scaler, "kmeans": models[k], "names": names}, "models/segmenter.pkl")
 
     best = scores.silhouette.max()
+    hi, lo = profile.loc[profile["refund rate %"].idxmax()], profile.loc[profile["refund rate %"].idxmin()]
+    segment_notes = (f"Segments are built only from order frequency, basket value and tenure, never from refunds, so the refund-rate differences are a result. "
+                     f"The \"{hi['name']}\" segment has the highest refund rate ({hi['refund rate %']}%) and the \"{lo['name']}\" segment the lowest ({lo['refund rate %']}%).")
     text = f"""# Modelling report
 
 ## 1. Customer segments ({len(cust)} customers)
@@ -53,6 +56,8 @@ def main():
 I chose K={k}. It has the highest silhouette score ({best}), meaning the groups are the best separated. Inertia always falls as K grows, so I looked for where the fall slows down, and the gain after K={k} is small compared with the gain up to it.
 
 {md_table(profile)}
+
+{segment_notes}
 """
     Path("docs/modelling_report.md").write_text(text, encoding="utf-8")
     print(scores.to_string(index=False))

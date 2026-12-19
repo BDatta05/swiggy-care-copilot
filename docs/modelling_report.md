@@ -17,6 +17,8 @@ I chose K=3. It has the highest silhouette score (0.7), meaning the groups are t
 | 1 | Loyal regulars | 412 | 14.0 | 278.6 | 704.6 | 9.9 |
 | 2 | Premium spenders | 270 | 5.1 | 740.0 | 511.0 | 12.78 |
 
+Segments are built only from order frequency, basket value and tenure, never from refunds, so the refund-rate differences are a result. The "Premium spenders" segment has the highest refund rate (12.78%) and the "Loyal regulars" segment the lowest (9.9%).
+
 ## 2. Train/test split (80/20, stratified, random_state=42)
 
 | part | no refund | refund |
@@ -48,6 +50,8 @@ Logistic regression confusion matrix (threshold 0.5):
 - logistic regression: training AUC 0.7867, CV AUC 0.7640, gap 0.0226, so little sign of overfitting.
 - random forest: training AUC 1.0000, CV AUC 0.7395, gap 0.2605, so strong overfitting.
 - XGBoost: training AUC 1.0000, CV AUC 0.7167, gap 0.2833, so strong overfitting.
+
+Before tuning, logistic regression has the best cross-validated AUC (0.764). random forest and XGBoost fit the training data almost perfectly but score much lower on unseen folds, so extra complexity alone did not help.
 
 random forest confusion matrix (untuned):
 
@@ -90,6 +94,8 @@ tuned XGBoost confusion matrix:
 
 Champion (chosen by cross-validated score, not test score): **tuned XGBoost**. For reference, untuned logistic regression has CV average precision 0.4104.
 
+Tuning moved the random forest's cross-validated average precision from 0.3864 to 0.4003 and XGBoost's from 0.3303 to 0.4117. The gain shows how much of the untuned gap was overfitting that restricting tree depth and leaf size can reduce.
+
 ## 6. Decision threshold (FP = INR 15, FN = INR 120)
 
 | threshold | TN | FP | FN | TP | precision | recall | F1 | cost INR |
@@ -101,6 +107,8 @@ Champion (chosen by cross-validated score, not test score): **tuned XGBoost**. F
 
 Cheapest threshold: 0.2, recorded as RISK_THRESHOLD. Limitation: this was chosen on the test set, so the cost shown is likely optimistic for new data.
 
+Raising the threshold from 0.2 to 0.5 cuts false alarms from 69 to 2, but missed refunds rise from 47 to 67 and recall falls from 0.4471 to 0.2118. A missed refund costs INR 120 against INR 15 for a false alarm, 8 times as much, so catching more refunds pays for the extra checks. The cheapest threshold is the lowest one tested, so an even lower threshold might cost less still.
+
 ## 7. Regularization (liblinear solver, C=0.1 for both)
 
 | penalty | coefficients exactly zero |
@@ -109,6 +117,8 @@ Cheapest threshold: 0.2, recorded as RISK_THRESHOLD. Limitation: this was chosen
 | L1 | 23 |
 
 Features removed by L1: order_value_inr, delivery_distance_km, promised_eta_min, customer_age, customer_tenure_days, order_month, order_dayofweek, is_weekend, delay_ratio, value_per_item, membership_level_code, city_tier_Metro, city_tier_Tier-2, cuisine_category_North Indian, cuisine_category_South Indian, payment_mode_Card, payment_mode_Cash on Delivery, payment_mode_Wallet, weather_Clear, weather_Rain, segment_0, segment_1, segment_2.
+
+L1 keeps 12 features: order_hour, items_count, actual_delivery_min, restaurant_rating, orders_last_90d, avg_order_value_inr, delay_min, cuisine_category_Biryani, cuisine_category_Chinese, cuisine_category_Desserts, cuisine_category_Fast Food, payment_mode_UPI. These are the inputs a sparse model relies on, while L2 keeps every feature with a smaller weight.
 
 ## 8. Random forest importance
 
