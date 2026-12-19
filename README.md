@@ -69,11 +69,14 @@ Python 3.14.2. Every third-party package is pinned in `requirements.txt` (NumPy 
 
 The precision gap is above my 0.10 limit. The gaps are indicative only because Tier-2 has few positive orders. The mitigation I would try is a separate threshold for each tier, chosen on validation data.
 
+**Other groups (`docs/modelling_report.md`, section 9b).** I also checked payment mode, membership level and age band. Recall gaps are 0.3406 (payment mode), 0.1185 (membership level) and 0.1552 (age band), and precision gaps are 0.1900 for payment mode and 0.1885 for age band. All are above my 0.10 limit, and each group has only 9 to 49 positive test orders. Before relying on the model for these groups I would collect more data and recheck.
+
 **Known limitations.**
 - The model uses the actual delivery time, so it can only score an order once the delay is known.
 - The data is synthetic and the ticket texts come from templates, so real messages would be harder.
 - The refusal threshold for policy questions was chosen on the same 15 questions it was tested on.
-- Only city tier was checked for fairness. The decision threshold and the routing classifier were chosen on the test set, so their scores are somewhat optimistic.
+- The decision threshold and the routing classifier were chosen on the test set, so their scores are somewhat optimistic.
+- Fairness gaps for payment mode, membership level and age band are above my limit for recall, and for precision in two of them. The groups are small, so these gaps are only indicative.
 - The mock LLM only quotes the first retrieved chunk, so answers are short and literal.
 
 **Human-oversight rule.** A person must review every order flagged as high refund risk before any automatic rejection (policy P12), and no refund may be rejected automatically. The agent only informs and suggests: it never refuses a refund by itself, and its refund-risk score is kept as an internal note and never shown to the customer.
@@ -98,7 +101,7 @@ A model trained on one data version cannot be reproduced from code alone. The sa
 |---|---|---|---|
 | 1 | Data representativeness | not met | The data is synthetic, so it does not represent real customers or cities (Model card, Data) |
 | 2 | Missing data and outliers handled | met | `docs/data_audit.md`: median fill, outliers flagged, duplicates removed |
-| 3 | Bias evaluated on all groups | not met | Only city tier was evaluated (`docs/modelling_report.md` section 9); payment mode and membership were not |
+| 3 | Bias evaluated on all groups | met | Evaluated for city tier (section 9) and for payment mode, membership level and age band (section 9b). Gaps above my 0.10 limit were found and reported with a mitigation. The data has no other group columns |
 | 4 | Stability under cross-validation | met | 5-fold stratified cross-validation in `docs/modelling_report.md` section 4 |
 | 5 | Explainability | met | Feature importance and permutation importance in `docs/modelling_report.md` section 8; the agent's trace shows each step |
 | 6 | Privacy | met | All data is synthetic, no real personal data is used, and the API does not store request data beyond the session memory |
