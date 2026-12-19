@@ -8,9 +8,9 @@ Python 3.14.2 was used. On macOS run `brew install libomp` before using XGBoost.
 
     python -m venv .venv
     source .venv/bin/activate
-    pip install torch --index-url https://download.pytorch.org/whl/cpu
     pip install -r requirements.txt
 
+PyTorch is large: if you only have a CPU, install its CPU build first (see the PyTorch website), then run the command above.
 The first run downloads the free `all-MiniLM-L6-v2` model from the Hugging Face hub and caches it.
 
 ## How to reproduce
