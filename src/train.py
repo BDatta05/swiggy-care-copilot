@@ -157,6 +157,29 @@ def main():
     add("Mitigation for an unacceptable gap: collect more Tier-2 orders and then, using validation data, "
         "set a separate threshold per city tier. These gaps are indicative only, because Tier-2 has very few positive test orders.")
 
+    add("## 9b. Additional fairness checks (same model and threshold)")
+    extra = df.loc[X_te.index].copy()
+    extra["age_band"] = pd.cut(extra["customer_age"], [0, 30, 45, 100], labels=["18-30", "31-45", "46+"])
+    summary = []
+    for col in ["payment_mode", "membership_level", "age_band"]:
+        rows = []
+        for g, k in extra.groupby(col, observed=True).groups.items():
+            rows.append({"group": g, "test orders": len(k), "positives": int(y_te[k].sum()),
+                         "share predicted risky": round(pred[k].mean(), 4),
+                         "recall": round(recall_score(y_te[k], pred[k]), 4),
+                         "precision": round(precision_score(y_te[k], pred[k], zero_division=0), 4)})
+        add(f"**{col}**\n\n" + md_table(pd.DataFrame(rows)))
+        gaps = {m: max(r[m] for r in rows) - min(r[m] for r in rows) for m in ["share predicted risky", "recall", "precision"]}
+        summary.append(f"- {col}: gap in share predicted risky {gaps['share predicted risky']:.4f}, recall {gaps['recall']:.4f}, "
+                       f"precision {gaps['precision']:.4f}. "
+                       + ("All within my 0.10 limit." if max(gaps.values()) <= 0.10 else
+                          "Not acceptable for: " + ", ".join(m for m, v in gaps.items() if v > 0.10) + "."))
+    add("Gap = highest group value minus lowest group value.\n\n" + "\n".join(summary))
+    add("These gaps are indicative only: several groups have fewer than 20 positive test orders, so one order moves recall by several points. "
+        "Mitigation I would try first: collect more orders for the small groups, then check the gaps again with cross-validation. "
+        "If they persist, I would compare per-group thresholds on validation data, or reweight the training rows, before changing the model. "
+        "The dataset has no gender, religion or similar columns, so only these four groups could be checked.")
+
     base = max(cv_ap, key=cv_ap.get)
     joblib.dump(models[base], "models/model_v1.pkl")
     joblib.dump(champion, "models/model_v2.pkl")

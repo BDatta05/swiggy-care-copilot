@@ -143,3 +143,38 @@ Features with no real signal (permutation importance below 0.002): delivery_dist
 - precision: absolute gap 0.1366, not acceptable (my limit is 0.10).
 
 Mitigation for an unacceptable gap: collect more Tier-2 orders and then, using validation data, set a separate threshold per city tier. These gaps are indicative only, because Tier-2 has very few positive test orders.
+
+## 9b. Additional fairness checks (same model and threshold)
+
+**payment_mode**
+
+| group | test orders | positives | share predicted risky | recall | precision |
+|---|---|---|---|---|---|
+| Card | 137 | 11 | 0.146 | 0.4545 | 0.25 |
+| Cash on Delivery | 154 | 16 | 0.1623 | 0.6875 | 0.44 |
+| UPI | 423 | 49 | 0.1182 | 0.3469 | 0.34 |
+| Wallet | 86 | 9 | 0.1395 | 0.5556 | 0.4167 |
+
+**membership_level**
+
+| group | test orders | positives | share predicted risky | recall | precision |
+|---|---|---|---|---|---|
+| Basic | 133 | 15 | 0.1429 | 0.4 | 0.3158 |
+| Gold | 446 | 43 | 0.1031 | 0.4186 | 0.3913 |
+| Silver | 221 | 27 | 0.19 | 0.5185 | 0.3333 |
+
+**age_band**
+
+| group | test orders | positives | share predicted risky | recall | precision |
+|---|---|---|---|---|---|
+| 18-30 | 199 | 24 | 0.1457 | 0.5 | 0.4138 |
+| 31-45 | 268 | 32 | 0.1381 | 0.5 | 0.4324 |
+| 46+ | 333 | 29 | 0.1231 | 0.3448 | 0.2439 |
+
+Gap = highest group value minus lowest group value.
+
+- payment_mode: gap in share predicted risky 0.0441, recall 0.3406, precision 0.1900. Not acceptable for: recall, precision.
+- membership_level: gap in share predicted risky 0.0869, recall 0.1185, precision 0.0755. Not acceptable for: recall.
+- age_band: gap in share predicted risky 0.0226, recall 0.1552, precision 0.1885. Not acceptable for: recall, precision.
+
+These gaps are indicative only: several groups have fewer than 20 positive test orders, so one order moves recall by several points. Mitigation I would try first: collect more orders for the small groups, then check the gaps again with cross-validation. If they persist, I would compare per-group thresholds on validation data, or reweight the training rows, before changing the model. The dataset has no gender, religion or similar columns, so only these four groups could be checked.
