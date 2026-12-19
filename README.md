@@ -3,6 +3,8 @@
 ## Overview
 The Swiggy Care Copilot is one Python repository that helps a food-delivery care team. It predicts which orders are likely to end in a refund request (Part B), routes each ticket to a category (Part C), retrieves the right care policy (Part D), and combines these in a tool-using agent with memory (Part E). The finished system is served through a local API (Part F). All data is synthetic, produced by `src/generate_data.py`. It is not Swiggy's data and contains no real customer information. No paid service or API key is used: the "LLM" is a deterministic mock function.
 
+**For reviewers:** `docs/requirements_map.md` lists every task and acceptance criterion of the brief with the file and section that satisfies it. Start there.
+
 ## Setup
 Python 3.14.2 was used. On macOS run `brew install libomp` before using XGBoost.
 
