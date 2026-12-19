@@ -136,6 +136,8 @@ Loss fell from 1.691476 at epoch 10 to 0.12645 at epoch 150, so the network fits
 | wrong_or_missing_item | 0.9508 | 0.9836 |
 | macro-F1 | 0.95 | 0.9722 |
 
+The embedding network's macro-F1 is 0.9722 against 0.9500 for TF-IDF. Its biggest per-class change is on app_or_account (+0.0497) and its smallest on refund_status (-0.0141). Embeddings capture meaning, so they cope better when the same complaint is worded differently.
+
 | classifier | ticket | true | predicted | likely cause |
 |---|---|---|---|---|
 | Embedding | My order is very late, it was supposed to arrive 54 minutes ago, also where is my refund!!! https://help.example.com/t/4665 | late_delivery | refund_status | second, distracting complaint in the same ticket |

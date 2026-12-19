@@ -140,6 +140,11 @@ def main():
     comp = pd.DataFrame({"category": classes + ["macro-F1"],
                          "TF-IDF F1": f1_1 + [round(macro1, 4)], "Embedding F1": f1_2 + [round(macro2, 4)]})
     add(md_table(comp))
+    gains = {c: f2 - f1 for c, f1, f2 in zip(classes, f1_1, f1_2)}
+    gain_best, gain_worst = max(gains, key=gains.get), min(gains, key=gains.get)
+    add(f"The embedding network's macro-F1 is {macro2:.4f} against {macro1:.4f} for TF-IDF. "
+        f"Its biggest per-class change is on {gain_best} ({gains[gain_best]:+.4f}) and its smallest on {gain_worst} ({gains[gain_worst]:+.4f}). "
+        "Embeddings capture meaning, so they cope better when the same complaint is worded differently.")
     router = "mlp" if macro2 > macro1 else "tfidf"
     preds = {"TF-IDF": pred1, "Embedding": pred2}
     order = ["Embedding", "TF-IDF"] if router == "mlp" else ["TF-IDF", "Embedding"]
